@@ -1,5 +1,6 @@
 package liquibase.database.core;
 
+import liquibase.CatalogAndSchema;
 import liquibase.Scope;
 import liquibase.database.DatabaseConnection;
 import liquibase.database.jvm.JdbcConnection;
@@ -137,5 +138,22 @@ public class CockroachDatabase extends PostgresDatabase {
     @Override
     public boolean supportsCreateIfNotExists(Class<? extends DatabaseObject> type) {
         return type.isAssignableFrom(Table.class);
+    }
+
+    /**
+     * CockroachDB 24.1+ returns view definitions from {@code pg_views} with a trailing semicolon, unlike PostgreSQL.
+     * Strip trailing semicolons so snapshots and diffs match historical Liquibase behavior and changelog expectations.
+     */
+    @Override
+    public String getViewDefinition(CatalogAndSchema schema, String viewName) throws DatabaseException {
+        String definition = super.getViewDefinition(schema, viewName);
+        if (definition == null) {
+            return null;
+        }
+        definition = definition.trim();
+        while (definition.endsWith(";")) {
+            definition = definition.substring(0, definition.length() - 1).trim();
+        }
+        return definition;
     }
 }
